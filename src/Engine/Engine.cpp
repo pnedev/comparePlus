@@ -305,15 +305,20 @@ inline uint64_t getSectionRangeHash(uint64_t hashSeed, std::vector<wchar_t>& sec
 }
 
 
-uint64_t getRegexIgnoreLineHash(int view, intptr_t off, uint64_t hashSeed, int codepage, const std::vector<char>& line,
-	const CompareOptions& options)
+uint64_t getRegexIgnoreLineHash(int view, intptr_t off, intptr_t eolLen, uint64_t hashSeed, int codepage,
+	const std::vector<char>& line, const CompareOptions& options)
 {
 	const int len = static_cast<int>(line.size());
 
 	if (len == 0)
 		return hashSeed;
 
+	if (eolLen < 0)
+		eolLen = 0;
+
 	const int wLen = ::MultiByteToWideChar(codepage, 0, line.data(), len, NULL, 0);
+	const int wEolLen = eolLen ?
+			::MultiByteToWideChar(codepage, 0, line.data() + len - eolLen, eolLen, NULL, 0) : 0;
 
 	std::vector<wchar_t> wLine(wLen);
 
@@ -323,14 +328,17 @@ uint64_t getRegexIgnoreLineHash(int view, intptr_t off, uint64_t hashSeed, int c
 	LOGD(LOG_ALGO, "line len " + std::to_string(len) + " to wide char len " + std::to_string(wLen) + "\n");
 #endif
 
-	boost::regex_iterator<std::vector<wchar_t>::iterator>		rit(wLine.begin(), wLine.end(), *options.ignoreRegex);
+	boost::regex_iterator<std::vector<wchar_t>::iterator>
+            rit(wLine.begin(), wLine.end() - wEolLen, *options.ignoreRegex);
 	const boost::regex_iterator<std::vector<wchar_t>::iterator>	rend;
 
-	intptr_t mbPos = 0;
+    const intptr_t wEndPos = wLen - 1;
+    const intptr_t wEolPos = wLen - wEolLen;
 
 	if (options.invertRegex && (rit != rend || !options.inclRegexNomatchLines))
 	{
-		intptr_t pos = 0;
+		intptr_t wPos = 0;
+		intptr_t mbPos = 0;
 
 		for (; rit != rend; ++rit)
 		{
@@ -342,77 +350,74 @@ uint64_t getRegexIgnoreLineHash(int view, intptr_t off, uint64_t hashSeed, int c
 			if (options.highlightRegexIgnores)
 			{
 				const int mbLen = ::WideCharToMultiByte(codepage, 0,
-						wLine.data() + pos, static_cast<int>(rit->position() - pos), NULL, 0, NULL, NULL);
+						wLine.data() + wPos, static_cast<int>(rit->position() - wPos), NULL, 0, NULL, NULL);
 
 				markTextAsChanged(view, off + mbPos, mbLen, Settings.colors().blank);
 
-				pos = rit->position() + rit->length();
+				wPos = rit->position() + rit->length();
 				mbPos += mbLen + ::WideCharToMultiByte(codepage, 0,
 						wLine.data() + rit->position(), static_cast<int>(rit->length()), NULL, 0, NULL, NULL);
 			}
 		}
 
 		if (options.highlightRegexIgnores)
-			markTextAsChanged(view, off + mbPos, len - 1 - mbPos, Settings.colors().blank);
+			markTextAsChanged(view, off + mbPos, len - mbPos - eolLen - 1, Settings.colors().blank);
 	}
 	else
 	{
-		intptr_t pos = 0;
-		intptr_t highlightPos = 0;
-		intptr_t endPos = wLen - 1;
+		intptr_t wPos = 0;
+		intptr_t mbPos = 0;
 
-		if (options.ignoreChangedSpaces && (wLine[pos] == L' ' || wLine[pos] == L'\t'))
+		// Remove all spaces in line's beginning if only changed spaces are to be ignored.
+		// This removes flagging changed spaces in line's beginning
+		if (options.ignoreChangedSpaces && (wLine[wPos] == L' ' || wLine[wPos] == L'\t'))
 		{
-			while (++pos < endPos && (wLine[pos] == L' ' || wLine[pos] == L'\t'));
+			while (++wPos < wLen && (wLine[wPos] == L' ' || wLine[wPos] == L'\t'));
 
-			if (pos == endPos)
+			if (wPos == wLen)
 				return hashSeed;
 		}
 
-		while (rit != rend)
+		for (; rit != rend; ++rit)
 		{
 #ifndef MULTITHREAD
 			LOGD(LOG_ALGO, "pos " + std::to_string(rit->position()) + ", len " + std::to_string(rit->length()) + "\n");
 #endif
-			hashSeed = getSectionRangeHash(hashSeed, wLine, pos, rit->position(), options);
+			hashSeed = getSectionRangeHash(hashSeed, wLine, wPos, rit->position(), options);
 
 			if (options.highlightRegexIgnores)
 			{
-				mbPos += ::WideCharToMultiByte(codepage, 0, wLine.data() + highlightPos,
-						static_cast<int>(rit->position() - highlightPos), NULL, 0, NULL, NULL);
+				mbPos += ::WideCharToMultiByte(codepage, 0, wLine.data() + wPos,
+						static_cast<int>(rit->position() - wPos), NULL, 0, NULL, NULL);
 				const int mbLen = ::WideCharToMultiByte(codepage, 0,
 						wLine.data() + rit->position(), static_cast<int>(rit->length()), NULL, 0, NULL, NULL);
 
 				markTextAsChanged(view, off + mbPos, mbLen, Settings.colors().blank);
 
 				mbPos += mbLen;
+                wPos = rit->position() + rit->length();
 			}
-
-			highlightPos = pos = rit->position() + rit->length();
-			++rit;
 		}
 
 		if (options.ignoreChangedSpaces)
 		{
-			intptr_t eolPos = endPos;
-			while (--eolPos >= pos && (wLine[eolPos] == L'\n' || wLine[eolPos] == L'\r'));
-
-			if (++eolPos > pos)
+			// Remove all spaces in line's end if only changed spaces are to be ignored.
+			// This removes flagging changed spaces in line's end (but still - keep EOL diffs detection)
+			if (wEolPos > wPos)
 			{
-				intptr_t p = eolPos;
-				while (--p >= pos && (wLine[p] == L' ' || wLine[p] == L'\t'));
+				intptr_t wP = wEolPos;
+				while (--wP >= wPos && (wLine[wP] == L' ' || wLine[wP] == L'\t'));
 
-				if (++p > pos)
-					hashSeed = getSectionRangeHash(hashSeed, wLine, pos, p, options);
+				if (++wP > wPos)
+					hashSeed = getSectionRangeHash(hashSeed, wLine, wPos, wP, options);
 			}
-
-			hashSeed = getSectionRangeHash(hashSeed, wLine, eolPos, endPos, options);
-		}
-		else
-		{
-			hashSeed = getSectionRangeHash(hashSeed, wLine, pos, endPos, options);
 		}
 	}
+
+    if (wEndPos > wEolPos)
+    {
+        hashSeed = getSectionRangeHash(hashSeed, wLine, wEolPos, wEndPos, options);
+    }
 
 	return hashSeed;
 }
@@ -514,7 +519,8 @@ void getLines(DocCmpInfo& doc, const CompareOptions& options)
 				LOGD(LOG_ALGO, "Regex Ignore on line " + std::to_string(docLine + 1) +
 						", view " + std::to_string(doc.view) + "\n");
 #endif
-				newLine.hash = getRegexIgnoreLineHash(doc.view, lineStart, newLine.hash, codepage, line, options);
+				newLine.hash = getRegexIgnoreLineHash(doc.view, lineStart, lineEnd - lineEndNoEOL,
+						newLine.hash, codepage, line, options);
 
 				if (newLine.hash != cHashSeed || inclRegexEmptyLines)
 					doc.lines.emplace_back(newLine);
