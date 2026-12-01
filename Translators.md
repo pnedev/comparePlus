@@ -13,6 +13,7 @@ Translations kindly provided by the following GitHub users:
 - Russian ........ **@cgtalium** (Roman Serov)
 - Spanish ........ **@PedroFlores199** (Pedro Flores)
 - Turkish ........ **@bilimiyorum**
+- Taiwanese ...... **@14776302** (Eric)
 - Ukrainian ...... **@Naghual** (Oleksiy M.)
 
 
