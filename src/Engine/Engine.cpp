@@ -323,14 +323,20 @@ uint64_t getRegexIgnoreLineHash(int view, intptr_t off, uint64_t hashSeed, int c
 	LOGD(LOG_ALGO, "line len " + std::to_string(len) + " to wide char len " + std::to_string(wLen) + "\n");
 #endif
 
-	boost::regex_iterator<std::vector<wchar_t>::iterator>		rit(wLine.begin(), wLine.end(), *options.ignoreRegex);
-	const boost::regex_iterator<std::vector<wchar_t>::iterator>	rend;
+	// Exclude the terminating NUL and EOL characters from regex matching.
+	intptr_t wEndPos = wLen > 0 ? wLen - 1 : 0;
 
-	intptr_t mbPos = 0;
+	while (wEndPos > 0 && (wLine[wEndPos - 1] == L'\n' || wLine[wEndPos - 1] == L'\r'))
+		--wEndPos;
+
+	boost::regex_iterator<std::vector<wchar_t>::iterator> rit(wLine.begin(), wLine.begin() + wEndPos,
+			*options.ignoreRegex);
+	const boost::regex_iterator<std::vector<wchar_t>::iterator>	rend;
 
 	if (options.invertRegex && (rit != rend || !options.inclRegexNomatchLines))
 	{
-		intptr_t pos = 0;
+		intptr_t wPos = 0;
+		intptr_t mbPos = 0;
 
 		for (; rit != rend; ++rit)
 		{
@@ -342,76 +348,83 @@ uint64_t getRegexIgnoreLineHash(int view, intptr_t off, uint64_t hashSeed, int c
 			if (options.highlightRegexIgnores)
 			{
 				const int mbLen = ::WideCharToMultiByte(codepage, 0,
-						wLine.data() + pos, static_cast<int>(rit->position() - pos), NULL, 0, NULL, NULL);
+						wLine.data() + wPos, static_cast<int>(rit->position() - wPos), NULL, 0, NULL, NULL);
 
 				markTextAsChanged(view, off + mbPos, mbLen, Settings.colors().blank);
 
-				pos = rit->position() + rit->length();
+				wPos = rit->position() + rit->length();
 				mbPos += mbLen + ::WideCharToMultiByte(codepage, 0,
 						wLine.data() + rit->position(), static_cast<int>(rit->length()), NULL, 0, NULL, NULL);
 			}
 		}
 
 		if (options.highlightRegexIgnores)
-			markTextAsChanged(view, off + mbPos, len - 1 - mbPos, Settings.colors().blank);
+		{
+			const int mbLen = ::WideCharToMultiByte(codepage, 0,
+					wLine.data(), static_cast<int>(wEndPos), NULL, 0, NULL, NULL);
+			markTextAsChanged(view, off + mbPos, mbLen - mbPos, Settings.colors().blank);
+		}
 	}
 	else
 	{
-		intptr_t pos = 0;
-		intptr_t highlightPos = 0;
-		intptr_t endPos = wLen - 1;
+		intptr_t wPos = 0;
+		intptr_t wHighlightPos = 0;
+		intptr_t mbPos = 0;
 
-		if (options.ignoreChangedSpaces && (wLine[pos] == L' ' || wLine[pos] == L'\t'))
+		if (options.ignoreChangedSpaces)
 		{
-			while (++pos < endPos && (wLine[pos] == L' ' || wLine[pos] == L'\t'));
-
-			if (pos == endPos)
-				return hashSeed;
+			while (wPos < wEndPos && (wLine[wPos] == L' ' || wLine[wPos] == L'\t'))
+				++wPos;
 		}
 
-		while (rit != rend)
+		for (;wPos < wEndPos && rit != rend; ++rit)
 		{
 #ifndef MULTITHREAD
 			LOGD(LOG_ALGO, "pos " + std::to_string(rit->position()) + ", len " + std::to_string(rit->length()) + "\n");
 #endif
-			hashSeed = getSectionRangeHash(hashSeed, wLine, pos, rit->position(), options);
+			hashSeed = getSectionRangeHash(hashSeed, wLine, wPos, rit->position(), options);
+
+			wPos = rit->position() + rit->length();
 
 			if (options.highlightRegexIgnores)
 			{
-				mbPos += ::WideCharToMultiByte(codepage, 0, wLine.data() + highlightPos,
-						static_cast<int>(rit->position() - highlightPos), NULL, 0, NULL, NULL);
+				mbPos += ::WideCharToMultiByte(codepage, 0, wLine.data() + wHighlightPos,
+						static_cast<int>(rit->position() - wHighlightPos), NULL, 0, NULL, NULL);
 				const int mbLen = ::WideCharToMultiByte(codepage, 0,
 						wLine.data() + rit->position(), static_cast<int>(rit->length()), NULL, 0, NULL, NULL);
 
 				markTextAsChanged(view, off + mbPos, mbLen, Settings.colors().blank);
 
 				mbPos += mbLen;
+				wHighlightPos = wPos;
 			}
-
-			highlightPos = pos = rit->position() + rit->length();
-			++rit;
 		}
 
-		if (options.ignoreChangedSpaces)
+		if (wPos < wEndPos)
 		{
-			intptr_t eolPos = endPos;
-			while (--eolPos >= pos && (wLine[eolPos] == L'\n' || wLine[eolPos] == L'\r'));
-
-			if (++eolPos > pos)
+			if (options.ignoreChangedSpaces)
 			{
-				intptr_t p = eolPos;
-				while (--p >= pos && (wLine[p] == L' ' || wLine[p] == L'\t'));
+				intptr_t wTrailingSpaceStart = wEndPos;
 
-				if (++p > pos)
-					hashSeed = getSectionRangeHash(hashSeed, wLine, pos, p, options);
+				while (wTrailingSpaceStart > wPos &&
+						(wLine[wTrailingSpaceStart - 1] == L' ' || wLine[wTrailingSpaceStart - 1] == L'\t'))
+					--wTrailingSpaceStart;
+
+				if (wPos < wTrailingSpaceStart)
+					hashSeed = getSectionRangeHash(hashSeed, wLine, wPos, wTrailingSpaceStart, options);
 			}
+			else
+			{
+				hashSeed = getSectionRangeHash(hashSeed, wLine, wPos, wEndPos, options);
+			}
+		}
+	}
 
-			hashSeed = getSectionRangeHash(hashSeed, wLine, eolPos, endPos, options);
-		}
-		else
-		{
-			hashSeed = getSectionRangeHash(hashSeed, wLine, pos, endPos, options);
-		}
+	// Preserve EOL differences when EOLs are not ignored, but never include them in regex matching.
+	if (!options.ignoreEOL)
+	{
+		for (intptr_t wPos = wEndPos; wPos < wLen - 1; ++wPos)
+			hashSeed = Hash(hashSeed, wLine[wPos]);
 	}
 
 	return hashSeed;
