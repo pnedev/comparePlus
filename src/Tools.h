@@ -248,6 +248,7 @@ std::vector<wchar_t> getFromClipboard(bool addLeadingNewLine = false);
 bool setToClipboard(const std::vector<wchar_t>& txt);
 
 void toLowerCase(std::vector<char>& text, int codepage = CP_UTF8);
+std::wstring commafyInt(intptr_t n);
 
 std::wstring MBtoWC(const char* mb, int len = -1, int codepage = CP_UTF8);
 std::string WCtoMB(const wchar_t* wc, int len = -1, int codepage = CP_UTF8);

@@ -18,7 +18,116 @@
  */
 
 #include "Tools.h"
+#include <sstream>
+#include <locale>
 #include <shobjidl.h>
+
+
+namespace {
+
+class Win32WideNumpunct : public std::numpunct<wchar_t>
+{
+public:
+	explicit Win32WideNumpunct(const wchar_t* localeName)
+	{
+		std::wstring tmp = QueryWin32Info(localeName, LOCALE_SDECIMAL);
+
+		if (!tmp.empty())
+			m_decimal = tmp[0];
+
+		tmp = QueryWin32Info(localeName, LOCALE_STHOUSAND);
+
+		if (!tmp.empty())
+			m_thousands = tmp[0];
+
+		tmp = QueryWin32Info(localeName, LOCALE_SGROUPING);
+
+		if (!tmp.empty())
+			m_grouping = ParseWin32Grouping(tmp);
+	}
+
+protected:
+	wchar_t do_decimal_point() const override { return m_decimal; }
+	wchar_t do_thousands_sep() const override { return m_thousands; }
+	std::string do_grouping() const override { return m_grouping; }
+
+private:
+	wchar_t m_decimal		{L'.'};
+	wchar_t m_thousands		{L','};
+	std::string m_grouping	{"\3"};
+
+	static std::wstring QueryWin32Info(const wchar_t* localeName, LCTYPE type)
+	{
+		int len = ::GetLocaleInfoEx(localeName, type, nullptr, 0);
+
+		if (len <= 0)
+			return L"";
+
+		std::wstring buf(len, L'\0');
+
+		::GetLocaleInfoEx(localeName, type, &buf[0], len);
+
+		if (!buf.empty() && buf.back() == L'\0')
+			buf.pop_back();
+
+		return buf;
+	}
+
+	// Converts Win32 grouping string (e.g., "3;2;0") to std::numpunct format ("\3\2")
+	static std::string ParseWin32Grouping(const std::wstring& winGroup)
+	{
+		std::string result;
+		std::wstringstream ss(winGroup);
+		std::wstring token;
+
+		while (std::getline(ss, token, L';'))
+		{
+			if (token.empty())
+				continue;
+
+			int val = std::stoi(token);
+
+			if (val == 0)
+				break; // 0 in Win32 means repeat previous group
+
+			result.push_back(static_cast<char>(val));
+		}
+
+		return result.empty() ? "\3" : result;
+	}
+};
+
+
+std::locale GetPortableWin32SystemLocale()
+{
+	wchar_t wLocaleName[LOCALE_NAME_MAX_LENGTH] = {0};
+
+	if (::GetSystemDefaultLocaleName(wLocaleName, LOCALE_NAME_MAX_LENGTH) > 0)
+	{
+		// 1. Fast path: Visual Studio (MSVC) supports Windows locale names natively
+		char narrowName[LOCALE_NAME_MAX_LENGTH] = {0};
+
+		if (WideCharToMultiByte(CP_UTF8, 0, wLocaleName, -1, narrowName, LOCALE_NAME_MAX_LENGTH, nullptr, nullptr) > 0)
+		{
+			try
+			{
+				return std::locale(narrowName);
+			}
+			catch (const std::runtime_error&)
+			{
+				// Expected on MinGW/libstdc++; fall through to custom Win32 facet
+			}
+		}
+
+		// 2. Fallback path: MinGW cross-compiler uses Win32 APIs directly
+		// (std::locale destroys registered facets (Win32WideNumpunct) automatically on its destruction)
+		return std::locale(std::locale::classic(), new Win32WideNumpunct(wLocaleName));
+	}
+
+	return std::locale::classic();
+}
+
+} // Anonymous namespace
 
 
 // Initialize array of round constants:
@@ -383,6 +492,17 @@ void toLowerCase(std::vector<char>& text, int codepage)
 	wText.pop_back();
 
 	::WideCharToMultiByte(codepage, 0, wText.data(), wLen, text.data(), len, NULL, NULL);
+}
+
+
+std::wstring commafyInt(intptr_t n)
+{
+	static std::locale loc { GetPortableWin32SystemLocale() };
+
+	std::wstringstream ss;
+	ss.imbue(loc);
+	ss << n;
+	return ss.str();
 }
 
 

@@ -1358,13 +1358,13 @@ void ComparedPair::setStatus()
 				info = str["STATUS_COMPARE_SEL"];
 
 			info += L": [";
-			info += std::to_wstring(options.selections[MAIN_VIEW].first + 1);
+			info += commafyInt(options.selections[MAIN_VIEW].first + 1);
 			info += L'-';
-			info += std::to_wstring(options.selections[MAIN_VIEW].second + 1);
+			info += commafyInt(options.selections[MAIN_VIEW].second + 1);
 			info += L"] [";
-			info += std::to_wstring(options.selections[SUB_VIEW].first + 1);
+			info += commafyInt(options.selections[SUB_VIEW].first + 1);
 			info += L'-';
-			info += std::to_wstring(options.selections[SUB_VIEW].second + 1);
+			info += commafyInt(options.selections[SUB_VIEW].second + 1);
 			info += L']';
 		}
 		else
@@ -1428,40 +1428,40 @@ void ComparedPair::setStatus()
 			{
 				info += L"    ";
 				info += str["STATUS_SYNC_POINTS"];
-				info += std::to_wstring(options.syncPoints.size());
+				info += commafyInt(options.syncPoints.size());
 			}
 		}
 		else if (Settings.StatusInfo == StatusType::DIFFS_SUMMARY)
 		{
 			info += L"    ";
 			info += str["STATUS_DIFF_LINES"];
-			info += std::to_wstring(summary.diffLines);
+			info += commafyInt(summary.diffLines);
 
 			if (summary.added)
 			{
 				info += str["STATUS_ADDED_LINES"];
-				info += std::to_wstring(summary.added);
+				info += commafyInt(summary.added);
 			}
 			if (summary.removed)
 			{
 				info += str["STATUS_REMOVED_LINES"];
-				info += std::to_wstring(summary.removed);
+				info += commafyInt(summary.removed);
 			}
 			if (summary.moved)
 			{
 				info += str["STATUS_MOVED_LINES"];
-				info += std::to_wstring(summary.moved);
+				info += commafyInt(summary.moved);
 			}
 			if (summary.changed)
 			{
 				info += str["STATUS_CHANGED_LINES"];
-				info += std::to_wstring(summary.changed);
+				info += commafyInt(summary.changed);
 			}
 			if (summary.match)
 			{
 				info += L".  ";
 				info += str["STATUS_MATCHING_LINES"];
-				info += std::to_wstring(summary.match);
+				info += commafyInt(summary.match);
 			}
 		}
 	}
@@ -1484,37 +1484,37 @@ std::wstring ComparedPair::getSummary()
 
 	info += L'\n';
 	info += str["STATUS_DIFF_LINES"];
-	info += std::to_wstring(summary.diffLines);
+	info += commafyInt(summary.diffLines);
 	info += L'\n';
 
 	if (summary.added)
 	{
 		info += str["STATUS_ADDED_LINES"];
-		info += std::to_wstring(summary.added);
+		info += commafyInt(summary.added);
 		info += L'\n';
 	}
 	if (summary.removed)
 	{
 		info += str["STATUS_REMOVED_LINES"];
-		info += std::to_wstring(summary.removed);
+		info += commafyInt(summary.removed);
 		info += L'\n';
 	}
 	if (summary.moved)
 	{
 		info += str["STATUS_MOVED_LINES"];
-		info += std::to_wstring(summary.moved);
+		info += commafyInt(summary.moved);
 		info += L'\n';
 	}
 	if (summary.changed)
 	{
 		info += str["STATUS_CHANGED_LINES"];
-		info += std::to_wstring(summary.changed);
+		info += commafyInt(summary.changed);
 		info += L'\n';
 	}
 	if (summary.match)
 	{
 		info += str["STATUS_MATCHING_LINES"];
-		info += std::to_wstring(summary.match);
+		info += commafyInt(summary.match);
 		info += L'\n';
 	}
 
@@ -1615,7 +1615,7 @@ std::wstring ComparedPair::getSummary()
 	{
 		info += L'\n';
 		info += str["STATUS_SYNC_POINTS"];
-		info += std::to_wstring(options.syncPoints.size());
+		info += commafyInt(options.syncPoints.size());
 		info += L'\n';
 	}
 
