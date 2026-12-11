@@ -54,6 +54,8 @@ public :
 
 	void goToCenter(UINT swpFlags = SWP_SHOWWINDOW);
 
+	using Window::display;
+
 	void display(bool toShow = true, bool enhancedPositioningCheckWhenShowing = false) const;
 
 	RECT getViewablePositionRect(RECT testRc) const;

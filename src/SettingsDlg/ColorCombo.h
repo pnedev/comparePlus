@@ -31,7 +31,9 @@ public :
 		destroy();
 	};
 
-	virtual void init(HINSTANCE hInst, HWND hParent, HWND hCombo);
+	using Window::init;
+
+	void init(HINSTANCE hInst, HWND hParent, HWND hCombo);
 	virtual void destroy()
 	{
 		::DestroyWindow(_hSelf);
