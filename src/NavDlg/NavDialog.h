@@ -38,6 +38,8 @@ public:
 	NavDialog(const NavDialog&) = delete;
 	NavDialog& operator=(const NavDialog&) = delete;
 
+	using DockingDlgInterface::init;
+
 	void init(HINSTANCE hInst);
 	void destroy() {};
 
