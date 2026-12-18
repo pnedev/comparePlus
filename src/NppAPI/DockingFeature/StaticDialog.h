@@ -24,17 +24,17 @@ enum class PosAlign { left, right, top, bottom };
 
 struct DLGTEMPLATEEX
 {
-      WORD   dlgVer = 0;
-      WORD   signature = 0;
-      DWORD  helpID = 0;
-      DWORD  exStyle = 0;
-      DWORD  style = 0;
-      WORD   cDlgItems = 0;
-      short  x = 0;
-      short  y = 0;
-      short  cx = 0;
-      short  cy = 0;
-      // The structure has more fields but are variable length
+	WORD   dlgVer = 0;
+	WORD   signature = 0;
+	DWORD  helpID = 0;
+	DWORD  exStyle = 0;
+	DWORD  style = 0;
+	WORD   cDlgItems = 0;
+	short  x = 0;
+	short  y = 0;
+	short  cx = 0;
+	short  cy = 0;
+	// The structure has more fields but are variable length
 };
 
 class StaticDialog : public Window
@@ -44,7 +44,7 @@ public :
 
 	virtual void create(int dialogID, bool isRTL = false, bool msgDestParent = true);
 
-    virtual bool isCreated() const {
+	virtual bool isCreated() const {
 		return (_hSelf != nullptr);
 	}
 
