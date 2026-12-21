@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 #include <fstream>
+#include <atomic>
 
 #include <windows.h>
 #include <shlwapi.h>
@@ -86,9 +87,11 @@ public:
 	}
 
 protected:
-	DelayedWork() : _timerId(0) {}
+	DelayedWork();
 	DelayedWork(const DelayedWork&) = delete;
+	DelayedWork(DelayedWork&&) = delete;
 	DelayedWork& operator=(const DelayedWork&) = delete;
+	DelayedWork& operator=(DelayedWork&&) = delete;
 
 	virtual ~DelayedWork()
 	{
@@ -97,12 +100,13 @@ protected:
 
 	virtual void operator()() = 0;
 
-	UINT_PTR _timerId;
+	UINT_PTR _timerId {0};
 
 private:
 	static VOID CALLBACK timerCB(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime);
 
-	static std::unordered_map<UINT_PTR, DelayedWork*> workMap;
+	static std::atomic<bool>							onceFlag;
+	static std::unordered_map<UINT_PTR, DelayedWork*>	workMap;
 };
 
 

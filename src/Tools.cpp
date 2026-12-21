@@ -21,6 +21,7 @@
 #include <sstream>
 #include <locale>
 #include <shobjidl.h>
+#include <processthreadsapi.h>
 
 
 namespace {
@@ -144,7 +145,17 @@ const uint32_t SHA256::k[64] = {
 };
 
 
-std::unordered_map<UINT_PTR, DelayedWork*> DelayedWork::workMap;
+std::atomic<bool>							DelayedWork::onceFlag {false};
+std::unordered_map<UINT_PTR, DelayedWork*>	DelayedWork::workMap;
+
+
+DelayedWork::DelayedWork()
+{
+	if (!onceFlag.exchange(true))
+	{
+		::SetUserObjectInformationW(::GetCurrentProcess(), UOI_TIMERPROC_EXCEPTION_SUPPRESSION, FALSE, 0);
+	}
+}
 
 
 bool DelayedWork::post(UINT delay_ms)
