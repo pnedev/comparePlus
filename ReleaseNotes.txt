@@ -2,6 +2,32 @@ ComparePlus Changelog:
 ----------------------
 
 
+21.12.2026
+v3.1.0
+
+	- Add Git file diff command since commit/tag or branch name
+	- Add Compare Options toolbar icon for quick options access
+	- Add user setting to disable first/last diff line blinking
+	- Make NavBar scrolling smooth again
+	- Improvements in alignment and sync
+	- Fix menu localization reverting to previous language on file close
+	- Fix patch generation for files without last line EOL
+	- Fix regex ignore and ignore EOL options inter-operability
+	- Fix hidden sections on selection compare not unhidden on file close
+	- Implement Compare to closest tab when compare is triggered from corner tab
+		(if compare is triggered from the last tab when the settings say 'compare current to next file' then
+		compare will be to the previous tab instead of wrapping to the first one)
+	- Use the modern Windows open/save dialogues
+	- Display stat numbers system locale-agnostic
+	- Make dialogues RTL after Notepad++ restart if RTL translation is used
+	- Add selection compare in-file info localization
+	- Add NavBar header localization
+	- Add Hebrew, Polish, Russian, Spanish, Taiwanese, Turkish and Ukrainian localizations
+	- Add customizable English localization in analog with Notepad++
+	- Update libGit2 library to v1.9.8
+	- Update SQLite3 library to v3.55.0
+
+
 18.05.2026
 v3.0.0
 
